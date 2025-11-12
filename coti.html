@@ -1,0 +1,2252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registro de Cotizaciones</title>
+    <!-- Incluimos Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Iconos de Lucide -->
+    <script src="https://unpkg.com/lucide-react@latest/dist/umd/lucide.min.js"></script>
+    <!-- Chart.js (para los gráficos) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Plugin de Chart.js para mostrar porcentajes (datalabels) -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <!-- Adaptador de fecha para Chart.js (para el gráfico de ventas) -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0"></script>
+    <!-- Librería date-fns (para manipular fechas fácilmente) -->
+    <script src="https://cdn.jsdelivr.net/npm/date-fns@3.6.0/cdn.min.js"></script>
+    <!-- NUEVO: Librería SheetJS (xlsx) para leer archivos Excel -->
+    <script src="https://cdn.sheetjs.com/xlsx-latest/package/dist/xlsx.full.min.js"></script>
+
+
+    <style>
+        /* Estilo para el scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background-color: #4f46e5; /* Color indigo */
+            border-radius: 20px;
+        }
+        /* Estilos para el Datepicker nativo */
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            cursor: pointer;
+            opacity: 0.6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-sans leading-normal tracking-normal">
+
+    <!-- Contenedor principal -->
+    <div class="container mx-auto p-4 md:p-8 max-w-7xl">
+
+        <header class="mb-8 flex flex-wrap justify-between items-center gap-4">
+            <div>
+                <h1 class="text-4xl font-bold text-gray-800 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clipboard-list w-10 h-10 mr-3 text-indigo-600"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg>
+                    Panel de Cotizaciones
+                </h1>
+                <p class="text-gray-600 mt-1">Registra y gestiona tu pipeline de ventas.</p>
+            </div>
+            <!-- Botones de Acciones de Cabecera -->
+            <div class="flex flex-wrap gap-2">
+                <!-- NUEVO: Botón para Importar Excel -->
+                <button id="openImportModalBtn" class="bg-white text-green-600 font-semibold py-2 px-4 rounded-md border border-green-600 hover:bg-green-50 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition duration-150 ease-in-out flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-spreadsheet w-5 h-5 mr-2"><path d="M20 6v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6"/><path d="M10 12h4"/><path d="M12 10v4"/><path d="M18 12h4"/><path d="M22 12h-4"/><path d="M16 12h-4"/><path d="M4 12H0"/><path d="M4 12h4"/><path d="M12 4V0"/><path d="M12 4v4"/><path d="M12 20v4"/><path d="M12 20v-4"/><path d="M20 12v-4"/><path d="M6 12V8"/><path d="M14 4h-4"/><path d="M10 20H6"/><path d="M18 20h-4"/><path d="M18 6V4"/><path d="M6 6V4"/><path d="M4 14v-4"/><path d="M4 18v-4"/><path d="M20 14v-4"/><path d="M20 18v-4"/><path d="M8 6H6"/><path d="M8 18H6"/><path d="M16 6h2"/><path d="M16 18h2"/></svg>
+                    Importar Excel
+                </button>
+                <!-- Botón para administrar clientes -->
+                <button id="manageClientsBtn" class="bg-white text-indigo-600 font-semibold py-2 px-4 rounded-md border border-indigo-600 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition duration-150 ease-in-out flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-users w-5 h-5 mr-2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                    Administrar Clientes
+                </button>
+            </div>
+        </header>
+
+        <!-- NUEVA: Navegación por Pestañas -->
+        <div class="mb-6">
+            <div class="border-b border-gray-200">
+                <nav class="-mb-px flex space-x-8" aria-label="Tabs">
+                    <!-- Pestaña Dashboard -->
+                    <button id="navDashboardBtn" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-indigo-500 text-indigo-600">
+                        Dashboard
+                    </button>
+                    <!-- Pestaña Gestión -->
+                    <button id="navManagementBtn" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                        Gestión de Cotizaciones
+                    </button>
+                </nav>
+            </div>
+        </div>
+
+        <!-- CONTENEDOR PÁGINA 1: DASHBOARD (Visible por defecto) -->
+        <div id="pageDashboard">
+            <!-- Contenedor de Filtros por Fecha -->
+            <section id="dashboard-filters" class="mb-6 bg-white p-4 rounded-lg shadow-md border border-gray-200">
+                <div class="flex flex-wrap items-end gap-4">
+                    <div class="flex-1 min-w-[150px]">
+                        <label for="filterStartDate" class="block text-sm font-medium text-gray-700 mb-1">Fecha Inicio</label>
+                        <input type="date" id="filterStartDate" name="filterStartDate" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <div class="flex-1 min-w-[150px]">
+                        <label for="filterEndDate" class="block text-sm font-medium text-gray-700 mb-1">Fecha Fin</label>
+                        <input type="date" id="filterEndDate" name="filterEndDate" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                    <button id="filterBtn" class="bg-indigo-600 text-white font-bold py-2 px-4 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition duration-150 ease-in-out">
+                        Filtrar
+                    </button>
+                    <button id="clearFilterBtn" class="bg-gray-200 text-gray-700 font-bold py-2 px-4 rounded-md hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition duration-150 ease-in-out">
+                        Limpiar
+                    </button>
+                </div>
+            </section>
+
+            <!-- Contenedor del Dashboard -->
+            <section id="dashboard" class="mb-8">
+                <h2 class="text-2xl font-semibold text-gray-700 mb-4">Dashboard</h2>
+                <!-- Rejilla de Tarjetas (Stats) - Aumentada a 4 columnas para la alerta -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                     <!-- NUEVA: Card Seguimiento Vencido -->
+                    <div class="bg-red-50 p-6 rounded-lg shadow-md border-2 border-red-500">
+                        <h3 class="text-sm font-medium text-red-700 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bell-ring w-5 h-5 mr-2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M22 4s-2 2-2 4"/><path d="M3 4s2 2 2 4"/></svg>
+                            ¡ALERTA! Seguimiento Vencido
+                        </h3>
+                        <p id="stat-overdue-count" class="text-3xl font-bold text-red-600 mt-2">0</p>
+                        <p class="text-sm text-gray-500 mt-1">cotizaciones pendientes</p>
+                    </div>
+                    <!-- Card Total -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-sm font-medium text-gray-500">Total Cotizado</h3>
+                        <p id="stat-total-amount" class="text-3xl font-bold text-gray-900 mt-2">$0</p>
+                        <p id="stat-total-count" class="text-sm text-gray-500 mt-1">0 cotizaciones</p>
+                    </div>
+                    <!-- Card Pendientes -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-sm font-medium text-blue-500">Pendientes</h3>
+                        <p id="stat-pending-amount" class="text-3xl font-bold text-blue-600 mt-2">$0</p>
+                        <p id="stat-pending-count" class="text-sm text-gray-500 mt-1">0 cotizaciones</p>
+                    </div>
+                    <!-- Card Ganadas -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-sm font-medium text-green-500">Ganadas</h3>
+                        <p id="stat-won-amount" class="text-3xl font-bold text-green-600 mt-2">$0</p>
+                        <p id="stat-won-count" class="text-sm text-gray-500 mt-1">0 cotizaciones</p>
+                    </div>
+                    <!-- Card Perdidas -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-sm font-medium text-red-500">Perdidas</h3>
+                        <p id="stat-lost-amount" class="text-3xl font-bold text-red-600 mt-2">$0</p>
+                        <p id="stat-lost-count" class="text-sm text-gray-500 mt-1">0 cotizaciones</p>
+                    </div>
+                    <!-- Card Nulas -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-sm font-medium text-gray-500">Nulas</h3>
+                        <p id="stat-void-amount" class="text-3xl font-bold text-gray-600 mt-2">$0</p>
+                        <p id="stat-void-count" class="text-sm text-gray-500 mt-1">0 cotizaciones</p>
+                    </div>
+                    <!-- Card Tasa de Cierre -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-sm font-medium text-purple-500">Tasa de Cierre</h3>
+                        <p id="stat-win-rate" class="text-3xl font-bold text-purple-600 mt-2">0%</p>
+                        <p id="stat-win-rate-detail" class="text-sm text-gray-500 mt-1">0 ganadas de 0 cerradas</p>
+                    </div>
+                </div>
+
+                <!-- Rejilla para Gráficos (2 columnas) -->
+                <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    
+                    <!-- Columna 1: Gráfico de Distribución -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-lg font-medium text-gray-700 mb-4">Distribución de Cotizaciones (por N°)</h3>
+                        <!-- Contenedor responsivo para el gráfico (altura ajustada) -->
+                        <div class="relative h-80 w-full max-w-md mx-auto">
+                            <canvas id="statusPieChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Columna 2: Ranking de Items Vendidos -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-lg font-medium text-gray-700 mb-4 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-bar-chart-3 w-6 h-6 mr-2 text-indigo-600"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+                            Ranking de Items Vendidos (por Cant.)
+                        </h3>
+                        <p class="text-sm text-gray-500 mb-4 -mt-3">Basado solo en cotizaciones "Ganadas".</p>
+                        <div id="itemRankingList" class="space-y-3 max-h-72 overflow-y-auto pr-2">
+                            <!-- Ranking de items se insertará aquí -->
+                            <p class="text-gray-500 italic text-center pt-8">Aún no hay items vendidos para mostrar.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Contenedor para Gráficos Inferiores -->
+                <div class="mt-8 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Columna 1: Gráfico de Ventas Temporales (Existente) -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <div class="flex flex-wrap justify-between items-center mb-4 gap-4">
+                            <h3 class="text-lg font-medium text-gray-700">Análisis de Ventas (Ganadas)</h3>
+                            <div id="salesChartTimeUnit" class="flex rounded-md shadow-sm" role="group">
+                                <button type-button" id="timeUnitWeekly" class="sales-chart-unit-btn relative inline-flex items-center px-4 py-2 text-sm font-medium bg-indigo-600 text-white border border-gray-300 rounded-l-md hover:bg-indigo-700 z-10">
+                                    Semanal
+                                </button>
+                                <button type="button" id="timeUnitMonthly" class="sales-chart-unit-btn relative inline-flex items-center px-4 py-2 text-sm font-medium bg-white text-gray-900 border-t border-b border-gray-300 hover:bg-gray-50">
+                                    Mensual
+                                </button>
+                                <button type="button" id="timeUnitAnnual" class="sales-chart-unit-btn relative inline-flex items-center px-4 py-2 text-sm font-medium bg-white text-gray-900 border border-gray-300 rounded-r-md hover:bg-gray-50">
+                                    Anual
+                                </button>
+                            </div>
+                        </div>
+                        <div class="relative h-96 w-full">
+                            <canvas id="salesChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Columna 2: Gráfico Top 5 Clientes -->
+                    <div class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                        <h3 class="text-lg font-medium text-gray-700 mb-4 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-award w-6 h-6 mr-2 text-amber-500"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+                            Top 5 Clientes (Monto Ganado)
+                        </h3>
+                        <p class="text-sm text-gray-500 mb-4 -mt-3">Basado solo en cotizaciones "Ganadas".</p>
+                        <div class="relative h-96 w-full">
+                            <canvas id="topClientsChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </div>
+
+        <!-- CONTENEDOR PÁGINA 2: GESTIÓN (Oculto por defecto) -->
+        <div id="pageManagement" class="hidden">
+            <!-- Layout principal (Formulario y Listas) -->
+            <div class="flex flex-col md:flex-row gap-8">
+
+                <!-- Columna Izquierda: Formulario -->
+                <aside class="w-full md:w-1/3">
+                    <div class="sticky top-8">
+                        <h2 class="text-2xl font-semibold text-gray-700 mb-4">Nueva Cotización</h2>
+                        <form id="quoteForm" class="bg-white p-6 rounded-lg shadow-md border border-gray-200">
+                            
+                            <div class="grid grid-cols-2 gap-4">
+                                <!-- Campo Fecha -->
+                                <div class="mb-4 col-span-1">
+                                    <label for="quoteDate" class="block text-sm font-medium text-gray-700 mb-1">Fecha Cot.</label>
+                                    <input type="date" id="quoteDate" name="quoteDate" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                                </div>
+
+                                <!-- Campo ID Referencia -->
+                                <div class="mb-4 col-span-1">
+                                    <label for="quoteRefId" class="block text-sm font-medium text-gray-700 mb-1">ID Referencia</label>
+                                    <input type="text" id="quoteRefId" name="quoteRefId" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500" placeholder="Ej: 12345">
+                                </div>
+                            </div>
+
+                            <!-- Campo Cliente con Datalist -->
+                            <div class="mb-4 col-span-2">
+                                <label for="clientName" class="block text-sm font-medium text-gray-700 mb-1">Nombre del Cliente</label>
+                                <input type="text" id="clientName" name="clientName" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500" placeholder="Ej: Acme Inc." list="clientDatalist">
+                                <datalist id="clientDatalist">
+                                    <!-- Opciones de clientes se insertarán aquí -->
+                                </datalist>
+                            </div>
+
+                            <!-- NUEVO CAMPO: Próximo Seguimiento -->
+                            <div class="mb-4 col-span-2">
+                                <label for="nextFollowUpDate" class="block text-sm font-medium text-gray-700 mb-1">Próximo Seguimiento (Opcional)</label>
+                                <input type="date" id="nextFollowUpDate" name="nextFollowUpDate" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                            </div>
+                            
+                            <!-- Sección de Items -->
+                            <div class="mt-6">
+                                <h4 class="text-lg font-medium text-gray-800 mb-2">Items de la Cotización</h4>
+                                <!-- Formulario para agregar items -->
+                                <div class="space-y-3 p-3 bg-gray-50 rounded-md border">
+                                    <div class="grid grid-cols-1 md:grid-cols-12 gap-2">
+                                        <div class="col-span-12 md:col-span-6">
+                                            <label for="itemName" class="block text-xs font-medium text-gray-600">Item</label>
+                                            <input type="text" id="itemName" placeholder="Ej: Sitio web" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                                        </div>
+                                        <div class="col-span-4 md:col-span-2">
+                                            <label for="itemQuantity" class="block text-xs font-medium text-gray-600">Cant.</label>
+                                            <input type="number" id="itemQuantity" min="1" value="1" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                                        </div>
+                                        <div class="col-span-8 md:col-span-4">
+                                            <label for="itemUnitPrice" class="block text-xs font-medium text-gray-600">P. Unitario</label>
+                                            <input type="number" id="itemUnitPrice" min="0" placeholder="10000" class="w-full text-sm px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                                        </div>
+                                    </div>
+                                    <button type="button" id="addItemBtn" class="w-full bg-blue-500 text-white font-bold py-2 px-3 rounded-md hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition duration-150 ease-in-out">
+                                        Agregar Item
+                                    </button>
+                                </div>
+                                
+                                <!-- Lista de Items Agregados -->
+                                <div id="itemListContainer" class="mt-4 space-y-2 max-h-48 overflow-y-auto" style="min-height: 50px;">
+                                    <!-- Items se renderizan aquí -->
+                                </div>
+                            </div>
+
+                            <!-- Total de la Cotización -->
+                            <div class="mt-6 pt-4 border-t">
+                                <h3 class="text-lg font-medium text-gray-600">Total Cotización:</h3>
+                                <p id="quoteTotalDisplay" class="text-3xl font-bold text-indigo-600 mt-1">$0</p>
+                            </div>
+                            
+                            <button type="submit" id="submitQuoteBtn" class="w-full bg-indigo-600 text-white font-bold py-2 px-4 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition duration-150 ease-in-out mt-6">
+                                Guardar Cotización
+                            </button>
+                            <!-- Botón para cancelar edición -->
+                            <button type="button" id="cancelEditBtn" class="w-full bg-gray-500 text-white font-bold py-2 px-4 rounded-md hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition duration-150 ease-in-out mt-2 hidden">
+                                Cancelar Edición
+                            </button>
+                        </form>
+                        <div id="authStatus" class="mt-4 text-center"></div>
+                    </div>
+                </aside>
+
+                <!-- Columna Derecha: Listas de Cotizaciones -->
+                <main class="w-full md:w-2/3">
+                    <!-- Cotizaciones Pendientes -->
+                    <section id="pending-section" class="mb-8">
+                        <h2 class="text-2xl font-semibold text-gray-700 mb-4 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-loader w-6 h-6 mr-2 text-blue-500"><line x1="12" x2="12" y1="2" y2="6"/><line x1="12" x2="12" y1="18" y2="22"/><line x1="4.93" x2="7.76" y1="4.93" y2="7.76"/><line x1="16.24" x2="19.07" y1="16.24" y2="19.07"/><line x1="2" x2="6" y1="12" y2="12"/><line x1="18" x2="22" y1="12" y2="12"/><line x1="4.93" x2="7.76" y1="19.07" y2="16.24"/><line x1="16.24" x2="19.07" y1="7.76" y2="4.93"/></svg>
+                            Pendientes
+                        </h2>
+                        <div id="pendingQuotes" class="space-y-4">
+                            <!-- Las cotizaciones pendientes se insertarán aquí -->
+                        </div>
+                    </section>
+
+                    <!-- Cotizaciones Ganadas -->
+                    <section id="won-section" class="mb-8">
+                        <h2 class="text-2xl font-semibold text-gray-700 mb-4 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-circle w-6 h-6 mr-2 text-green-500"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                            Ganadas
+                        </h2>
+                        <div id="wonQuotes" class="space-y-4">
+                            <!-- Las cotizaciones ganadas se insertarán aquí -->
+                        </div>
+                    </section>
+
+                    <!-- Cotizaciones Perdidas -->
+                    <section id="lost-section" class="mb-8">
+                        <h2 class="text-2xl font-semibold text-gray-700 mb-4 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x-circle w-6 h-6 mr-2 text-red-500"><circle cx="12" cy="12" r="10"/><line x1="15" x2="9" y1="9" y2="15"/><line x1="9" x2="15" y1="9" y2="15"/></svg>
+                            Perdidas
+                        </h2>
+                        <div id="lostQuotes" class="space-y-4">
+                            <!-- Las cotizaciones perdidas se insertarán aquí -->
+                        </div>
+                    </section>
+
+                    <!-- Cotizaciones Nulas -->
+                    <section id="void-section" class="mb-8">
+                        <h2 class="text-2xl font-semibold text-gray-700 mb-4 flex items-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-minus-circle w-6 h-6 mr-2 text-gray-500"><circle cx="12" cy="12" r="10"/><line x1="8" x2="16" y1="12" y2="12"/></svg>
+                            Nulas
+                        </h2>
+                        <div id="voidQuotes" class="space-y-4">
+                            <!-- Las cotizaciones nulas se insertarán aquí -->
+                        </div>
+                    </section>
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Confirmación de Eliminación -->
+    <div id="deleteModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full hidden z-50">
+        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+            <div class="mt-3 text-center">
+                <div class="mx-auto flex items-center justify-center h-12 w-12 rounded-full bg-red-100">
+                    <svg class="h-6 w-6 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                </div>
+                <h3 class="text-lg leading-6 font-medium text-gray-900 mt-2">Eliminar Cotización</h3>
+                <div class="mt-2 px-7 py-3">
+                    <p class="text-sm text-gray-500">¿Estás seguro de que deseas eliminar esta cotización? Esta acción no se puede deshacer.</p>
+                </div>
+                <div class="items-center px-4 py-3">
+                    <button id="confirmDeleteBtn" class="px-4 py-2 bg-red-500 text-white text-base font-medium rounded-md w-auto shadow-sm hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500">
+                        Eliminar
+                    </button>
+                    <button id="cancelDeleteBtn" class="px-4 py-2 bg-gray-200 text-gray-800 text-base font-medium rounded-md w-auto shadow-sm hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-500 ml-2">
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Administración de Clientes -->
+    <div id="clientManagementModal" class="fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto h-full w-full hidden z-40">
+        <div class="relative top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 p-6 border w-full max-w-lg shadow-lg rounded-md bg-white">
+            
+            <div class="flex justify-between items-center mb-4">
+                <h3 id="clientModalTitle" class="text-2xl font-bold text-gray-900">Administrar Clientes</h3>
+                <button id="closeClientModalBtn" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x w-6 h-6"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            
+            <!-- Formulario para agregar/editar cliente -->
+            <form id="clientForm" class="mb-6 p-4 bg-gray-50 rounded-lg border">
+                <h4 class="text-lg font-medium text-gray-800 mb-3">Agregar / Editar Cliente</h4>
+                <div class="space-y-4">
+                    <div>
+                        <label for="clientNameInput" class="block text-sm font-medium text-gray-700 mb-1">Nombre Cliente</label>
+                        <input type="text" id="clientNameInput" required class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500" placeholder="Nombre completo o Razón Social">
+                    </div>
+                    <!-- CAMBIO: De Contacto a Email -->
+                    <div>
+                        <label for="clientEmailInput" class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" id="clientEmailInput" class="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500" placeholder="cliente@email.com">
+                    </div>
+                    <button type="submit" id="saveClientBtn" class="w-full bg-indigo-600 text-white font-bold py-2 px-4 rounded-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition duration-150 ease-in-out">
+                        Guardar Cliente
+                    </button>
+                </div>
+            </form>
+
+            <!-- Lista de Clientes Existentes -->
+            <h4 class="text-lg font-medium text-gray-800 mb-3">Clientes Guardados</h4>
+            <div id="clientListContainer" class="space-y-2 max-h-64 overflow-y-auto pr-2">
+                <!-- Clientes se insertarán aquí -->
+                <p class="text-gray-500 italic text-center pt-4">No hay clientes guardados.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- NUEVO: Modal de Importación de Excel -->
+    <div id="importModal" class="fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto h-full w-full hidden z-40">
+        <div class="relative top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 p-6 border w-full max-w-xl shadow-lg rounded-md bg-white">
+            
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-2xl font-bold text-gray-900">Importar Cotizaciones desde Excel</h3>
+                <button id="closeImportModalBtn" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x w-6 h-6"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            
+            <!-- Zona de Carga de Archivo -->
+            <div id="fileDropZone" class="mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-gray-300 border-dashed rounded-md">
+                <div class="space-y-1 text-center">
+                    <svg class="mx-auto h-12 w-12 text-gray-400" stroke="currentColor" fill="none" viewBox="0 0 48 48" aria-hidden="true">
+                        <path d="M28 8H12a4 4 0 00-4 4v20m32-12v8m0 0v8a4 4 0 01-4 4H12a4 4 0 01-4-4v-4m32-4l-3.172-3.172a4 4 0 00-5.656 0L28 28M8 32l9.172-9.172a4 4 0 015.656 0L28 28m0 0l4 4m4-24h8m-4-4v8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                    </svg>
+                    <div class="flex text-sm text-gray-600">
+                        <label for="fileUpload" class="relative cursor-pointer bg-white rounded-md font-medium text-indigo-600 hover:text-indigo-500 focus-within:outline-none focus-within:ring-2 focus-within:ring-offset-2 focus-within:ring-indigo-500">
+                            <span>Sube un archivo</span>
+                            <input id="fileUpload" name="fileUpload" type="file" class="sr-only" accept=".xlsx, .xls, .csv">
+                        </label>
+                        <p class="pl-1">o arrástralo aquí</p>
+                    </div>
+                    <p class="text-xs text-gray-500">.xlsx, .xls, .csv</p>
+                </div>
+            </div>
+            <p id="fileNameDisplay" class="text-sm text-gray-500 mt-2"></p>
+
+            <!-- Instrucciones -->
+            <div class="mt-6">
+                <h4 class="text-lg font-medium text-gray-800 mb-3">Instrucciones Importantes</h4>
+                <div class="text-sm text-gray-700 bg-gray-50 p-4 rounded-md border">
+                    <p class="mb-2">El archivo debe tener una fila por cada **item**. Las cotizaciones se agruparán por el `ID_Cotizacion`.</p>
+                    <p class="mb-2">Las columnas deben tener los siguientes nombres **exactos** en la primera fila:</p>
+                    <ul class="list-disc list-inside space-y-1 font-mono text-xs">
+                        <li>ID_Cotizacion <span class="text-gray-500 italic font-sans">(Ej: "COT-100")</span></li>
+                        <!-- CORREGIDO: Actualizar el formato de fecha en las instrucciones -->
+                        <li>Fecha <span class="text-gray-500 italic font-sans">(Formato: flexible)</span></li>
+                        <li>Cliente <span class="text-gray-500 italic font-sans">(Ej: "Acme Inc.")</span></li>
+                        <li>Item <span class="text-gray-500 italic font-sans">(Ej: "Servicio Web")</span></li>
+                        <li>Cantidad <span class="text-gray-500 italic font-sans">(Ej: 2)</span></li>
+                        <li>Precio_Unitario <span class="text-gray-500 italic font-sans">(Ej: 50000)</span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Botón de Procesar y Feedback -->
+            <div class="mt-6">
+                <button id="processFileBtn" class="w-full bg-green-600 text-white font-bold py-2 px-4 rounded-md hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition duration-150 ease-in-out" disabled>
+                    Procesar Archivo
+                </button>
+                <div id="importFeedback" class="mt-4 text-center text-sm"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- NUEVO: Modal de Historial y Notas -->
+    <div id="notesModal" class="fixed inset-0 bg-gray-600 bg-opacity-75 overflow-y-auto h-full w-full hidden z-50">
+        <div class="relative top-8 mx-auto p-6 border w-full max-w-2xl shadow-lg rounded-md bg-white mb-8">
+            
+            <div class="flex justify-between items-center mb-4 border-b pb-3">
+                <h3 class="text-2xl font-bold text-gray-900 flex items-center">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-square-text w-6 h-6 mr-2 text-indigo-600"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="13" x2="11" y1="11" y2="11"/><line x1="17" x2="11" y1="15" y2="15"/></svg>
+                    Historial de Seguimiento (<span id="notesClientName">Cliente</span>)
+                </h3>
+                <button id="closeNotesModalBtn" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x w-6 h-6"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+
+            <!-- Sección para Agregar Nota -->
+            <div class="mb-6 p-4 bg-indigo-50 rounded-lg border border-indigo-200">
+                <h4 class="font-semibold text-indigo-800 mb-2">Agregar Nueva Nota</h4>
+                <textarea id="noteContentInput" rows="3" placeholder="Escribe aquí el resumen del seguimiento, llamada o email..." class="w-full px-3 py-2 border border-indigo-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 text-sm"></textarea>
+                <button id="saveNoteBtn" class="w-full mt-2 bg-indigo-600 text-white font-bold py-2 px-4 rounded-md hover:bg-indigo-700 transition duration-150 ease-in-out">
+                    Guardar Nota
+                </button>
+            </div>
+
+            <!-- Historial de Notas -->
+            <div>
+                <h4 class="text-lg font-bold text-gray-800 mb-3">Bitácora de Eventos</h4>
+                <div id="notesHistoryContainer" class="space-y-4 max-h-96 overflow-y-auto p-2">
+                    <!-- Notas se insertarán aquí -->
+                    <p class="text-gray-500 italic text-center pt-8">No hay notas registradas para esta cotización.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Toast de Notificación -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-green-500 text-white py-2 px-4 rounded-lg shadow-lg hidden z-50">
+        <p id="toast-message"></p>
+    </div>
+
+
+    <!-- Scripts de Firebase -->
+    <script type="module">
+        // Importaciones de Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { 
+            getAuth, 
+            signInAnonymously, 
+            signInWithCustomToken, 
+            onAuthStateChanged 
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { 
+            getFirestore, 
+            doc, 
+            addDoc, 
+            setDoc, 
+            updateDoc, 
+            deleteDoc, 
+            onSnapshot, 
+            collection, 
+            query, 
+            serverTimestamp,
+            Timestamp, // Importar Timestamp
+            setLogLevel,
+            writeBatch, // Para importación masiva
+            arrayUnion // Para guardar notas
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // --- Configuración de Firebase ---
+        
+        // Variables globales de la app
+        let app, db, auth, userId, appId;
+        let quotesCollectionRef;
+        let clientsCollectionRef; 
+        let quoteToDeleteId = null;
+        let currentItems = []; // Array para guardar items temporalmente
+        let currentEditId = null; // ID de la cotización que se está editando
+        let currentClientEditId = null; 
+        let statusChart = null; // Variable para el gráfico de dona
+        let salesChart = null; // Variable para el gráfico de ventas
+        let topClientsChart = null; 
+        let allQuotes = []; // Array para guardar todas las cotizaciones
+        let allClients = []; 
+        let currentSalesChartUnit = 'weekly'; // Unidad de tiempo para el gráfico de ventas
+        let fileToImport = null; // NUEVO: Para guardar el archivo a importar
+        let currentNotesQuoteId = null; // ID de la cotización que tiene el modal de notas abierto
+
+        // --- NUEVOS Elementos del DOM para Navegación ---
+        const navDashboardBtn = document.getElementById('navDashboardBtn');
+        const navManagementBtn = document.getElementById('navManagementBtn');
+        const pageDashboard = document.getElementById('pageDashboard');
+        const pageManagement = document.getElementById('pageManagement');
+
+        // Elementos del DOM
+        const quoteForm = document.getElementById('quoteForm');
+        const authStatus = document.getElementById('authStatus');
+        const pendingQuotesContainer = document.getElementById('pendingQuotes');
+        const wonQuotesContainer = document.getElementById('wonQuotes');
+        const lostQuotesContainer = document.getElementById('lostQuotes');
+        const voidQuotesContainer = document.getElementById('voidQuotes');
+
+        // Nuevos Elementos del DOM para Items
+        const itemNameInput = document.getElementById('itemName');
+        const itemQuantityInput = document.getElementById('itemQuantity');
+        const itemUnitPriceInput = document.getElementById('itemUnitPrice');
+        const addItemBtn = document.getElementById('addItemBtn');
+        const itemListContainer = document.getElementById('itemListContainer');
+        const quoteTotalDisplay = document.getElementById('quoteTotalDisplay');
+        const clientDatalist = document.getElementById('clientDatalist'); 
+        const nextFollowUpDateInput = document.getElementById('nextFollowUpDate'); // NUEVO Input Seguimiento
+
+        // Dashboard Elements
+        const statTotalAmount = document.getElementById('stat-total-amount');
+        const statTotalCount = document.getElementById('stat-total-count');
+        const statPendingAmount = document.getElementById('stat-pending-amount');
+        const statPendingCount = document.getElementById('stat-pending-count');
+        const statWonAmount = document.getElementById('stat-won-amount');
+        const statWonCount = document.getElementById('stat-won-count');
+        const statLostAmount = document.getElementById('stat-lost-amount');
+        const statLostCount = document.getElementById('stat-lost-count');
+        const statVoidAmount = document.getElementById('stat-void-amount');
+        const statVoidCount = document.getElementById('stat-void-count');
+        const statOverdueCount = document.getElementById('stat-overdue-count'); // NUEVA Stat Seguimiento
+        
+        // Elementos Dashboard (Tasa de Cierre)
+        const statWinRate = document.getElementById('stat-win-rate');
+        const statWinRateDetail = document.getElementById('stat-win-rate-detail');
+        const itemRankingList = document.getElementById('itemRankingList');
+
+        // Elementos del Formulario para Edición
+        const submitQuoteBtn = document.getElementById('submitQuoteBtn');
+        const cancelEditBtn = document.getElementById('cancelEditBtn');
+
+        // Elementos Filtro Dashboard
+        const filterStartDate = document.getElementById('filterStartDate');
+        const filterEndDate = document.getElementById('filterEndDate');
+        const filterBtn = document.getElementById('filterBtn');
+        const clearFilterBtn = document.getElementById('clearFilterBtn');
+
+        // Elementos Gráfico de Ventas
+        const salesChartTimeUnitBtns = document.querySelectorAll('.sales-chart-unit-btn');
+
+        // Modal Elements (Delete)
+        const deleteModal = document.getElementById('deleteModal');
+        const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+        const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
+
+        // Modal Elements (Client Management)
+        const clientManagementModal = document.getElementById('clientManagementModal');
+        const clientForm = document.getElementById('clientForm');
+        const clientListContainer = document.getElementById('clientListContainer');
+        const clientNameInput = document.getElementById('clientNameInput');
+        // CAMBIO: De Contacto a Email
+        const clientEmailInput = document.getElementById('clientEmailInput');
+        const clientModalTitle = document.getElementById('clientModalTitle');
+        const saveClientBtn = document.getElementById('saveClientBtn');
+        const closeClientModalBtn = document.getElementById('closeClientModalBtn');
+        const manageClientsBtn = document.getElementById('manageClientsBtn');
+
+        // NUEVO: Modal Elements (Import)
+        const importModal = document.getElementById('importModal');
+        const openImportModalBtn = document.getElementById('openImportModalBtn');
+        const closeImportModalBtn = document.getElementById('closeImportModalBtn');
+        const fileDropZone = document.getElementById('fileDropZone');
+        const fileUpload = document.getElementById('fileUpload');
+        const fileNameDisplay = document.getElementById('fileNameDisplay');
+        const processFileBtn = document.getElementById('processFileBtn');
+        const importFeedback = document.getElementById('importFeedback');
+
+        // Modal Elements (Notes)
+        const notesModal = document.getElementById('notesModal');
+        const closeNotesModalBtn = document.getElementById('closeNotesModalBtn');
+        const notesClientName = document.getElementById('notesClientName');
+        const noteContentInput = document.getElementById('noteContentInput');
+        const saveNoteBtn = document.getElementById('saveNoteBtn');
+        const notesHistoryContainer = document.getElementById('notesHistoryContainer');
+
+
+        // Toast Elements
+        const toast = document.getElementById('toast');
+        const toastMessage = document.getElementById('toast-message');
+
+        // --- Funciones de la Aplicación ---
+
+        /**
+         * Inicializa Firebase y configura la autenticación.
+         */
+        async function initializeFirebase() {
+            try {
+                // Obtener configuración de Firebase y App ID del entorno
+                // *** CORRECCIÓN CLAVE PARA VS CODE: Proporcionar configuración de respaldo ***
+                const firebaseConfigStr = typeof __firebase_config !== 'undefined' ? __firebase_config : 
+                    JSON.stringify({ apiKey: "DUMMY_API_KEY", projectId: "DUMMY_PROJECT_ID" });
+                const firebaseConfig = JSON.parse(firebaseConfigStr);
+                
+                appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+                // Inicializar Firebase
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                
+                // Habilitar logs de Firestore para depuración
+                setLogLevel('Debug');
+
+                // Registrar el plugin de datalabels y el adaptador de fecha
+                Chart.register(ChartDataLabels);
+
+                // Poner la fecha de hoy en el formulario por defecto
+                document.getElementById('quoteDate').valueAsDate = new Date();
+
+                // Escuchar cambios en el estado de autenticación
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        authStatus.innerHTML = `<p class="text-xs text-gray-500">Conectado como: ${userId.substring(0, 10)}...</p>`;
+                        // Una vez autenticado, configurar la referencia a la colección y escuchar datos
+                        setupQuoteListener();
+                        setupClientListener(); 
+                    } else {
+                        // Si no hay usuario, intentar autenticarse
+                        await authenticateUser();
+                    }
+                });
+
+            } catch (error) {
+                console.error("Error al inicializar Firebase:", error);
+                authStatus.innerHTML = `<p class="text-red-500">Error de conexión</p>`;
+            }
+        }
+
+        /**
+         * Autentica al usuario (con token si está disponible, o anónimamente)
+         */
+        async function authenticateUser() {
+            try {
+                // *** CORRECCIÓN CLAVE PARA VS CODE: Autenticación de respaldo ***
+                const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    // Si no hay token real, usar anónimo (es el comportamiento seguro localmente)
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Error de autenticación:", error);
+                authStatus.innerHTML = `<p class="text-red-500">Error de autenticación</p>`;
+            }
+        }
+
+        /**
+         * Configura el listener de Firestore para las cotizaciones.
+         */
+        function setupQuoteListener() {
+            if (!db || !userId || !appId) return;
+
+            const collectionPath = `/artifacts/${appId}/users/${userId}/quotes`;
+            quotesCollectionRef = collection(db, collectionPath);
+            
+            const q = query(quotesCollectionRef);
+
+            // onSnapshot escucha cambios en tiempo real
+            onSnapshot(q, (snapshot) => {
+                allQuotes = []; // Limpiar array
+                snapshot.forEach((doc) => {
+                    allQuotes.push({ id: doc.id, ...doc.data() });
+                });
+                
+                // Aplicar filtros y renderizar todo
+                applyFiltersAndRender();
+                
+                // Si el modal de notas está abierto, forzar la actualización de la lista de notas.
+                if (currentNotesQuoteId) {
+                    const quote = allQuotes.find(q => q.id === currentNotesQuoteId);
+                    if (quote) {
+                        renderNotesList(quote.notes || []);
+                    }
+                }
+
+            }, (error) => {
+                console.error("Error al escuchar cotizaciones:", error);
+            });
+        }
+
+        /**
+         * Configura el listener de Firestore para los clientes.
+         */
+        function setupClientListener() {
+            if (!db || !userId || !appId) return;
+
+            const collectionPath = `/artifacts/${appId}/users/${userId}/clients`;
+            clientsCollectionRef = collection(db, collectionPath);
+            
+            const q = query(clientsCollectionRef);
+
+            onSnapshot(q, (snapshot) => {
+                allClients = [];
+                snapshot.forEach((doc) => {
+                    allClients.push({ id: doc.id, ...doc.data() });
+                });
+                
+                // Ordenar clientes alfabéticamente
+                allClients.sort((a, b) => a.name.localeCompare(b.name));
+                
+                // Actualizar las UIs de clientes
+                renderClientList();
+                populateClientDatalist();
+
+            }, (error) => {
+                console.error("Error al escuchar clientes:", error);
+            });
+        }
+
+
+        /**
+         * Filtra y renderiza todas las UI (listas y dashboard)
+         */
+        function applyFiltersAndRender() {
+            const startDate = filterStartDate.value ? new Date(filterStartDate.value + 'T00:00:00') : null;
+            const endDate = filterEndDate.value ? new Date(filterEndDate.value + 'T23:59:59') : null;
+
+            // Filtrar allQuotes
+            const filteredQuotes = allQuotes.filter(quote => {
+                // Las cotizaciones deben tener una fecha
+                if (!quote.quoteDate || !quote.quoteDate.toDate) return false;
+                
+                const quoteDate = quote.quoteDate.toDate();
+                
+                if (startDate && quoteDate < startDate) {
+                    return false;
+                }
+                if (endDate && quoteDate > endDate) {
+                    return false;
+                }
+                return true;
+            });
+            
+            // Ordenar por fecha (más nuevas primero)
+            filteredQuotes.sort((a, b) => {
+                const timeA = a.quoteDate ? a.quoteDate.toMillis() : 0;
+                const timeB = b.quoteDate ? b.quoteDate.toMillis() : 0;
+                return timeB - timeA;
+            });
+
+            // Renderizar las listas de cotizaciones
+            renderAllQuotes(filteredQuotes);
+            
+            // Actualizar el dashboard (tarjetas, dona, ranking, top clientes, alertas)
+            updateDashboard(filteredQuotes);
+
+            // Actualizar el gráfico de ventas (solo con ganadas)
+            const wonQuotes = filteredQuotes.filter(q => q.status === 'Won');
+            updateSalesChart(wonQuotes);
+        }
+
+        /**
+         * Maneja el envío del formulario para crear/actualizar una cotización.
+         */
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+            
+            const clientName = quoteForm.clientName.value.trim();
+            const quoteDateStr = quoteForm.quoteDate.value;
+            const quoteRefId = quoteForm.quoteRefId.value;
+            const nextFollowUpDateStr = nextFollowUpDateInput.value; // NUEVO: Capturar fecha de seguimiento
+
+            if (!clientName || !quoteDateStr) {
+                showToast("Por favor, ingresa un nombre de cliente y una fecha.", "error");
+                return;
+            }
+            
+            if (currentItems.length === 0) {
+                showToast("Debes agregar al menos un item a la cotización.", "error");
+                return;
+            }
+
+            // Encontrar el email del cliente seleccionado
+            const client = allClients.find(c => c.name.toLowerCase() === clientName.toLowerCase());
+            const clientEmail = client ? client.email : null; 
+
+            const quoteDate = Timestamp.fromDate(new Date(quoteDateStr + 'T00:00:00'));
+            const nextFollowUpDate = nextFollowUpDateStr ? Timestamp.fromDate(new Date(nextFollowUpDateStr + 'T00:00:00')) : null; // NUEVO: Convertir a Timestamp o null
+            const totalAmount = currentItems.reduce((sum, item) => sum + item.lineTotal, 0);
+
+            // Objeto de datos base
+            const quoteData = {
+                clientName: clientName, 
+                clientEmail: clientEmail, 
+                quoteRefId: quoteRefId,
+                quoteDate: quoteDate,
+                nextFollowUpDate: nextFollowUpDate, // NUEVO: Campo de seguimiento
+                items: currentItems,
+                totalAmount: totalAmount,
+            };
+
+            try {
+                if (currentEditId) {
+                    // --- MODO ACTUALIZACIÓN ---
+                    const quoteDocRef = doc(db, `/artifacts/${appId}/users/${userId}/quotes`, currentEditId);
+                    await updateDoc(quoteDocRef, quoteData);
+                    showToast("Cotización actualizada exitosamente.", "success");
+                } else {
+                    // --- MODO CREACIÓN ---
+                    quoteData.status = "Pending";
+                    quoteData.createdAt = serverTimestamp(); 
+                    quoteData.notes = []; // Inicializar array de notas en cotización nueva
+                    
+                    await addDoc(quotesCollectionRef, quoteData);
+                    showToast("Cotización guardada exitosamente.", "success");
+                }
+                
+                resetForm(); // Limpiar formulario y salir de modo edición
+
+            } catch (error) {
+                console.error("Error al guardar la cotización:", error);
+                showToast("Error al guardar la cotización.", "error");
+            }
+        }
+
+        /**
+         * Resetea el formulario y sale del modo edición.
+         */
+        function resetForm() {
+            quoteForm.reset();
+            document.getElementById('quoteDate').valueAsDate = new Date(); // Reponer fecha de hoy
+            nextFollowUpDateInput.value = ''; // NUEVO: Limpiar campo de seguimiento
+            currentItems = [];
+            currentEditId = null;
+            renderCurrentItems(); // Limpia la lista de items del form
+
+            // Cambiar UI del botón
+            submitQuoteBtn.textContent = "Guardar Cotización";
+            submitQuoteBtn.classList.remove('bg-yellow-500', 'hover:bg-yellow-600');
+            submitQuoteBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+            
+            cancelEditBtn.classList.add('hidden');
+        }
+
+
+        /**
+         * Renderiza todas las cotizaciones en sus respectivas secciones.
+         */
+        function renderAllQuotes(quotes) {
+            // Limpiar contenedores
+            pendingQuotesContainer.innerHTML = '';
+            wonQuotesContainer.innerHTML = '';
+            lostQuotesContainer.innerHTML = '';
+            voidQuotesContainer.innerHTML = '';
+
+            // No mostrar mensaje de "No hay cotizaciones" si no hay filtros
+            const hasFilters = filterStartDate.value || filterEndDate.value;
+            if (quotes.length === 0 && hasFilters) {
+                pendingQuotesContainer.innerHTML = '<p class="text-gray-500 italic">No hay cotizaciones para el rango seleccionado.</p>';
+            }
+            
+            quotes.forEach(quote => {
+                const quoteCard = createQuoteCard(quote);
+                switch (quote.status) {
+                    case "Pending":
+                        pendingQuotesContainer.appendChild(quoteCard);
+                        break;
+                    case "Won":
+                        wonQuotesContainer.appendChild(quoteCard);
+                        break;
+                    case "Lost":
+                        lostQuotesContainer.appendChild(quoteCard);
+                        break;
+                    case "Void":
+                        voidQuotesContainer.appendChild(quoteCard);
+                        break;
+                }
+            });
+
+            // Mensajes si está vacío (general)
+            if (pendingQuotesContainer.innerHTML === '') pendingQuotesContainer.innerHTML = '<p class="text-gray-500 italic text-sm">No hay cotizaciones pendientes.</p>';
+            if (wonQuotesContainer.innerHTML === '') wonQuotesContainer.innerHTML = '<p class="text-gray-500 italic text-sm">No hay cotizaciones ganadas.</p>';
+            if (lostQuotesContainer.innerHTML === '') lostQuotesContainer.innerHTML = '<p class="text-gray-500 italic text-sm">No hay cotizaciones perdidas.</p>';
+            if (voidQuotesContainer.innerHTML === '') voidQuotesContainer.innerHTML = '<p class="text-gray-500 italic text-sm">No hay cotizaciones nulas.</p>';
+        }
+
+        /**
+         * Crea el elemento HTML (tarjeta) para una cotización.
+         */
+        function createQuoteCard(quote) {
+            const card = document.createElement('div');
+            card.className = "bg-white p-4 rounded-lg shadow border border-gray-200";
+
+            const amountFormatted = formatCurrency(quote.totalAmount); 
+            const quoteDateFormatted = quote.quoteDate ? quote.quoteDate.toDate().toLocaleDateString('es-CL') : 'Sin fecha';
+            const itemsHtml = renderItemsList(quote.items || []); 
+            const refIdHtml = quote.quoteRefId ? `<span class="text-xs font-semibold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full ml-2">${quote.quoteRefId}</span>` : '';
+
+            let buttonsHtml = '';
+            let overdueFollowUp = '';
+            
+            // --- Lógica de Seguimiento Vencido ---
+            const followUpDate = quote.nextFollowUpDate && quote.nextFollowUpDate.toDate ? quote.nextFollowUpDate.toDate() : null;
+            let isOverdue = false;
+            let followUpDateFormatted = '';
+            
+            if (followUpDate) {
+                followUpDateFormatted = followUpDate.toLocaleDateString('es-CL');
+                const today = new Date();
+                today.setHours(0, 0, 0, 0); // Comparar solo la fecha
+                if (quote.status === "Pending" && followUpDate <= today) {
+                    isOverdue = true;
+                    // Aplicar estilo de alerta
+                    card.classList.add('border-red-500', 'border-2');
+                    overdueFollowUp = `
+                        <div class="flex items-center text-red-600 bg-red-100 p-2 rounded-md mt-2 text-sm font-semibold">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-alert-triangle w-4 h-4 mr-1"><path d="m21.73 18-9-15a.95.95 0 0 0-1.46 0l-9 15a.95.95 0 0 0 .73 1.34h17.9a.95.95 0 0 0 .73-1.34z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                            ¡SEGUIMIENTO VENCIDO! (${followUpDateFormatted})
+                        </div>
+                    `;
+                } else if (quote.status === "Pending") {
+                    overdueFollowUp = `<p class="text-xs text-gray-500 mt-1 font-semibold">Prox. Seg.: ${followUpDateFormatted}</p>`;
+                }
+            }
+
+
+            if (quote.status === "Pending") {
+                
+                // Lógica del botón de seguimiento (Email)
+                let followUpBtn = '';
+                if (quote.clientEmail) {
+                    const subject = encodeURIComponent(`Seguimiento Cotización N°: ${quote.quoteRefId || quote.id}`);
+                    const body = encodeURIComponent(
+`Estimado ${quote.clientName},
+
+Quería consultar sobre la cotización con referencia N° ${quote.quoteRefId || ''} que le enviamos el día ${quoteDateFormatted}.
+
+¿Ha tenido oportunidad de revisarla?
+
+Quedo atento a sus comentarios.
+
+Saludos,`
+                    );
+                    
+                    followUpBtn = `
+                        <a href="mailto:${quote.clientEmail}?subject=${subject}&body=${body}" target="_blank" 
+                           class="flex items-center text-xs bg-cyan-500 text-white font-semibold py-1 px-3 rounded-md hover:bg-cyan-600 transition duration-150">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-mail-fast w-4 h-4 mr-1"><path d="M22 13V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v12c0 1.1.9 2 2 2h8"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/><path d="M2 17h.01"/><path d="M7 17h.01"/><path d="M12 17h.01"/><path d="M17 17h5v4h-5z"/><path d="M17 21v-4"/></svg>
+                            Seguimiento
+                        </a>
+                    `;
+                }
+                
+                buttonsHtml = `
+                    ${followUpBtn}
+                    <button data-id="${quote.id}" data-status="Won" class="update-status-btn text-xs bg-green-500 text-white font-semibold py-1 px-3 rounded-md hover:bg-green-600 transition duration-150">Ganada</button>
+                    <button data-id="${quote.id}" data-status="Lost" class="update-status-btn text-xs bg-red-500 text-white font-semibold py-1 px-3 rounded-md hover:bg-red-600 transition duration-150">Perdida</button>
+                    <button data-id="${quote.id}" data-status="Void" class="update-status-btn text-xs bg-gray-500 text-white font-semibold py-1 px-3 rounded-md hover:bg-gray-600 transition duration-150">Nula</button>
+                `;
+            } else {
+                 buttonsHtml = `
+                    <button data-id="${quote.id}" data-status="Pending" class="update-status-btn text-xs bg-blue-500 text-white font-semibold py-1 px-3 rounded-md hover:bg-blue-600 transition duration-150">Re-abrir</button>
+                `;
+            }
+
+            // HTML de la tarjeta actualizado
+            card.innerHTML = `
+                <div class="flex justify-between items-start">
+                    <div>
+                        <div class="flex items-center">
+                            <h4 class="font-bold text-lg text-gray-800">${quote.clientName}</h4>
+                            ${refIdHtml}
+                        </div>
+                        <p class="text-sm text-gray-500">${quoteDateFormatted}</p>
+                        ${overdueFollowUp} <!-- MOSTRAR ALERTA/FECHA DE SEGUIMIENTO -->
+                    </div>
+                    <span class="text-2xl font-bold text-indigo-600">${amountFormatted}</span>
+                </div>
+                <div class="text-gray-700 my-3">${itemsHtml}</div> 
+                <div class="flex justify-between items-center mt-4">
+                    <div class="flex flex-wrap gap-2"> <!-- Contenedor de botones de estado/acción -->
+                        ${buttonsHtml}
+                    </div>
+                    <!-- Contenedor para botones de editar/eliminar/notas -->
+                    <div class="flex items-center space-x-2 flex-shrink-0 ml-4">
+                        <button data-id="${quote.id}" class="notes-btn text-gray-400 hover:text-indigo-500 transition duration-150">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-message-square-text w-5 h-5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="13" x2="11" y1="11" y2="11"/><line x1="17" x2="11" y1="15" y2="15"/></svg>
+                        </button>
+                        <button data-id="${quote.id}" class="edit-btn text-gray-400 hover:text-blue-500 transition duration-150">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pencil w-5 h-5"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                        </button>
+                        <button data-id="${quote.id}" class="delete-btn text-gray-400 hover:text-red-500 transition duration-150">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2 w-5 h-5"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                        </button>
+                    </div>
+                </div>
+            `;
+
+            // Añadir event listeners a los botones de la tarjeta
+            card.querySelector('.delete-btn').addEventListener('click', (e) => {
+                openDeleteModal(e.currentTarget.dataset.id);
+            });
+
+            card.querySelector('.edit-btn').addEventListener('click', (e) => {
+                handleEditQuote(e.currentTarget.dataset.id);
+            });
+            
+            // NUEVO: Listener para el botón de Notas
+            card.querySelector('.notes-btn').addEventListener('click', (e) => {
+                openNotesModal(e.currentTarget.dataset.id);
+            });
+
+
+            // Añadir listeners para los botones de estado (Ganada, Perdida, Nula, Re-abrir)
+            const statusButtons = card.querySelectorAll('.update-status-btn');
+            statusButtons.forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const quoteId = e.currentTarget.dataset.id;
+                    const newStatus = e.currentTarget.dataset.status;
+                    updateQuoteStatus(quoteId, newStatus);
+                });
+            });
+
+            return card;
+        }
+
+        /**
+         * Actualiza el estado de una cotización en Firestore.
+         */
+        async function updateQuoteStatus(quoteId, newStatus) {
+            try {
+                const quoteDocRef = doc(db, `/artifacts/${appId}/users/${userId}/quotes`, quoteId);
+                await updateDoc(quoteDocRef, {
+                    status: newStatus
+                });
+                showToast(`Cotización marcada como ${newStatus}.`, "success");
+            } catch (error) {
+                console.error("Error al actualizar estado:", error);
+                showToast("Error al actualizar estado.", "error");
+            }
+        }
+
+
+        /**
+         * Abre el modal de confirmación de eliminación.
+         */
+        function openDeleteModal(quoteId) {
+            quoteToDeleteId = quoteId;
+            deleteModal.classList.remove('hidden');
+        }
+
+        /**
+         * Cierra el modal de confirmación de eliminación.
+         */
+        function closeDeleteModal() {
+            quoteToDeleteId = null;
+            deleteModal.classList.add('hidden');
+        }
+
+        /**
+         * Elimina la cotización (confirmado desde el modal).
+         */
+        async function confirmDelete() {
+            if (!quoteToDeleteId) return;
+
+            try {
+                const quoteDocRef = doc(db, `/artifacts/${appId}/users/${userId}/quotes`, quoteToDeleteId);
+                await deleteDoc(quoteDocRef);
+                showToast("Cotización eliminada.", "success");
+            } catch (error) {
+                console.error("Error al eliminar cotización:", error);
+                showToast("Error al eliminar.", "error");
+            } finally {
+                closeDeleteModal();
+            }
+        }
+
+        /**
+         * Carga los datos de una cotización en el formulario para editarla.
+         */
+        function handleEditQuote(quoteId) {
+            // Encontrar la cotización en el array global
+            const quoteToEdit = allQuotes.find(q => q.id === quoteId);
+            if (!quoteToEdit) {
+                showToast("Error: No se encontró la cotización.", "error");
+                return;
+            }
+
+            // Cambiar a la pestaña de gestión si no está activa
+            showPage('management');
+
+            // 1. Poner el ID de edición
+            currentEditId = quoteId;
+
+            // 2. Poblar el formulario
+            if (quoteToEdit.quoteDate && quoteToEdit.quoteDate.toDate) {
+                const date = quoteToEdit.quoteDate.toDate();
+                const yyyy = date.getFullYear();
+                const mm = String(date.getMonth() + 1).padStart(2, '0');
+                const dd = String(date.getDate()).padStart(2, '0');
+                quoteForm.quoteDate.value = `${yyyy}-${mm}-${dd}`;
+            } else {
+                quoteForm.quoteDate.value = '';
+            }
+            
+            // NUEVO: Cargar Fecha de Seguimiento
+            if (quoteToEdit.nextFollowUpDate && quoteToEdit.nextFollowUpDate.toDate) {
+                const date = quoteToEdit.nextFollowUpDate.toDate();
+                const yyyy = date.getFullYear();
+                const mm = String(date.getMonth() + 1).padStart(2, '0');
+                const dd = String(date.getDate()).padStart(2, '0');
+                nextFollowUpDateInput.value = `${yyyy}-${mm}-${dd}`;
+            } else {
+                nextFollowUpDateInput.value = '';
+            }
+            
+            quoteForm.quoteRefId.value = quoteToEdit.quoteRefId || '';
+            quoteForm.clientName.value = quoteToEdit.clientName; // Funciona con datalist
+
+            // 3. Poblar los items
+            currentItems = structuredClone(quoteToEdit.items || []);
+            renderCurrentItems(); 
+
+            // 4. Cambiar UI del botón
+            submitQuoteBtn.textContent = "Actualizar Cotización";
+            submitQuoteBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+            submitQuoteBtn.classList.add('bg-yellow-500', 'hover:bg-yellow-600');
+            
+            cancelEditBtn.classList.remove('hidden');
+
+            // 5. Scroll al formulario
+            quoteForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        /**
+         * Actualiza el dashboard con las estadísticas.
+         */
+        function updateDashboard(quotes) {
+            // Obtener fecha actual sin hora para la comparación
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            // ... (código existente de cálculo de stats)
+            const pending = quotes.filter(q => q.status === 'Pending');
+            const won = quotes.filter(q => q.status === 'Won');
+            const lost = quotes.filter(q => q.status === 'Lost');
+            const voided = quotes.filter(q => q.status === 'Void');
+
+            const sumAmount = (arr) => arr.reduce((sum, q) => sum + (q.totalAmount || 0), 0); 
+
+            const totalAmount = sumAmount(quotes);
+            const pendingAmount = sumAmount(pending);
+            const wonAmount = sumAmount(won);
+            const lostAmount = sumAmount(lost);
+            const voidAmount = sumAmount(voided);
+
+            statTotalAmount.textContent = formatCurrency(totalAmount);
+            statTotalCount.textContent = `${quotes.length} cotizaciones`;
+            statPendingAmount.textContent = formatCurrency(pendingAmount);
+            statPendingCount.textContent = `${pending.length} cotizaciones`;
+            statWonAmount.textContent = formatCurrency(wonAmount);
+            statWonCount.textContent = `${won.length} cotizaciones`;
+            statLostAmount.textContent = formatCurrency(lostAmount);
+            statLostCount.textContent = `${lost.length} cotizaciones`;
+            statVoidAmount.textContent = formatCurrency(voidAmount);
+            statVoidCount.textContent = `${voided.length} cotizaciones`;
+
+            // --- CÁLCULO NUEVO: Seguimiento Vencido ---
+            const overdueCount = pending.filter(q => {
+                if (!q.nextFollowUpDate || !q.nextFollowUpDate.toDate) return false;
+                
+                const followUpDate = q.nextFollowUpDate.toDate();
+                followUpDate.setHours(0, 0, 0, 0); // Comparar solo fecha
+
+                return followUpDate <= today;
+            }).length;
+
+            statOverdueCount.textContent = overdueCount;
+            // Si hay alertas, cambiar el color de la tarjeta total
+            if (overdueCount > 0) {
+                 statOverdueCount.closest('.border-2').classList.replace('bg-red-50', 'bg-red-200');
+            } else {
+                 statOverdueCount.closest('.border-2').classList.replace('bg-red-200', 'bg-red-50');
+            }
+
+            // --- Cálculo de Tasa de Cierre ---
+            const wonCount = won.length;
+            const lostCount = lost.length;
+            const totalClosed = wonCount + lostCount;
+            const winRate = totalClosed > 0 ? (wonCount / totalClosed) * 100 : 0;
+
+            statWinRate.textContent = `${winRate.toFixed(0)}%`;
+            statWinRateDetail.textContent = `${wonCount} ganadas de ${totalClosed} cerradas`;
+
+            // --- Actualización de Gráfico Dona ---
+            updateChart(pending.length, won.length, lost.length, voided.length);
+
+            // --- Lógica de Ranking de Items ---
+            const itemMap = {};
+            won.forEach(quote => {
+                if (quote.items) {
+                    quote.items.forEach(item => {
+                        const itemName = item.name.trim().toLowerCase();
+                        if (itemName) {
+                            itemMap[itemName] = (itemMap[itemName] || 0) + item.quantity;
+                        }
+                    });
+                }
+            });
+            const rankedItems = Object.entries(itemMap).sort((a, b) => b[1] - a[1]);
+            renderItemRanking(rankedItems);
+
+            // --- Lógica de Top Clientes ---
+            const clientMap = {};
+            won.forEach(quote => {
+                // Normalizar nombre de cliente
+                const clientName = (quote.clientName || 'Sin Cliente').trim().toLowerCase();
+                clientMap[clientName] = (clientMap[clientName] || 0) + quote.totalAmount;
+            });
+            
+            // Ordenar y tomar top 5
+            const rankedClients = Object.entries(clientMap)
+                .sort((a, b) => b[1] - a[1]) // Ordenar por monto (desc)
+                .slice(0, 5); // Tomar solo los 5 primeros
+                
+            // Renderizar gráfico de clientes
+            updateTopClientsChart(rankedClients);
+        }
+
+        /**
+         * Formatea un número como moneda (CLP).
+         */
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('es-CL', {
+                style: 'currency',
+                currency: 'CLP',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(value);
+        }
+
+        /**
+         * Muestra una notificación toast.
+         */
+        function showToast(message, type = 'success') {
+            toastMessage.textContent = message;
+            toast.classList.remove('hidden', 'bg-green-500', 'bg-red-500');
+
+            if (type === 'success') {
+                toast.classList.add('bg-green-500');
+            } else {
+                toast.classList.add('bg-red-500');
+            }
+
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+
+        // --- FUNCIONES PARA MANEJAR ITEMS (Formulario) ---
+
+        function handleAddItem() {
+            const name = itemNameInput.value;
+            const quantity = parseInt(itemQuantityInput.value);
+            const unitPrice = parseFloat(itemUnitPriceInput.value);
+
+            if (!name || isNaN(quantity) || isNaN(unitPrice) || quantity <= 0 || unitPrice < 0) {
+                showToast("Por favor, ingresa datos válidos para el item.", "error");
+                return;
+            }
+
+            const lineTotal = quantity * unitPrice;
+
+            currentItems.push({
+                name,
+                quantity,
+                unitPrice,
+                lineTotal
+            });
+
+            // Limpiar inputs
+            itemNameInput.value = '';
+            itemQuantityInput.value = '1';
+            itemUnitPriceInput.value = '';
+            itemNameInput.focus();
+
+            renderCurrentItems();
+        }
+
+        function renderCurrentItems() {
+            itemListContainer.innerHTML = ''; // Limpiar lista
+            
+            if (currentItems.length === 0) {
+                 itemListContainer.innerHTML = '<p class="text-xs text-gray-500 italic text-center">No hay items agregados.</p>';
+            }
+
+            currentItems.forEach((item, index) => {
+                const itemEl = document.createElement('div');
+                itemEl.className = "flex justify-between items-center bg-white p-2 border rounded-md text-sm";
+                itemEl.innerHTML = `
+                    <div class="flex-1">
+                        <span class="font-medium">${item.name}</span>
+                        <span class="text-gray-500 ml-2">(${item.quantity} x ${formatCurrency(item.unitPrice)})</span>
+                    </div>
+                    <div class="font-bold text-gray-800 w-24 text-right">${formatCurrency(item.lineTotal)}</div>
+                    <button type="button" data-index="${index}" class="remove-item-btn text-red-400 hover:text-red-600 ml-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                `;
+                itemListContainer.appendChild(itemEl);
+            });
+
+            updateQuoteTotalDisplay();
+        }
+        
+        function updateQuoteTotalDisplay() {
+            const total = currentItems.reduce((sum, item) => sum + item.lineTotal, 0);
+            quoteTotalDisplay.textContent = formatCurrency(total);
+        }
+        
+        function handleRemoveItem(e) {
+            const removeBtn = e.target.closest('.remove-item-btn');
+            if (!removeBtn) return;
+
+            const index = parseInt(removeBtn.dataset.index);
+            currentItems.splice(index, 1); // Eliminar item del array
+            renderCurrentItems(); // Re-renderizar la lista
+        }
+        
+        function renderItemsList(items) {
+            if (!items || items.length === 0) {
+                return '<p class="text-sm italic text-gray-500">Sin items.</p>';
+            }
+
+            let tableHtml = `
+                <table class="w-full text-sm mt-2">
+                    <thead class="text-left text-gray-500">
+                        <tr>
+                            <th class="font-medium pb-1">Item</th>
+                            <th class="font-medium pb-1 text-right">Cant.</th>
+                            <th class="font-medium pb-1 text-right">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-200">
+            `;
+
+            items.forEach(item => {
+                tableHtml += `
+                    <tr>
+                        <td class="py-1">${item.name}</td>
+                        <td class="py-1 text-right">${item.quantity}</td>
+                        <td class="py-1 text-right font-medium">${formatCurrency(item.lineTotal)}</td>
+                    </tr>
+                `;
+            });
+
+            tableHtml += `</tbody></table>`;
+            return tableHtml;
+        }
+
+
+        // --- FUNCIONES DEL DASHBOARD ---
+
+        /**
+         * Inicializa o actualiza el gráfico de pastel (dona).
+         */
+        function updateChart(pendingCount, wonCount, lostCount, voidCount) {
+            const ctx = document.getElementById('statusPieChart').getContext('2d');
+            
+            const chartData = {
+                labels: ['Pendientes', 'Ganadas', 'Perdidas', 'Nulas'],
+                datasets: [{
+                    label: 'Cotizaciones',
+                    data: [pendingCount, wonCount, lostCount, voidCount],
+                    backgroundColor: [
+                        '#3b82f6', // blue-500
+                        '#22c55e', // green-500
+                        '#ef4444', // red-500
+                        '#6b7280'  // gray-500
+                    ],
+                    borderColor: '#ffffff',
+                    borderWidth: 2,
+                    hoverOffset: 8
+                }]
+            };
+
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '60%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: {
+                            padding: 20,
+                            font: { size: 14 }
+                        }
+                    },
+                    tooltip: {
+                        titleFont: { size: 14 },
+                        bodyFont: { size: 14 }
+                    },
+                    datalabels: {
+                        formatter: (value, ctx) => {
+                            const total = ctx.chart.data.datasets[0].data.reduce((a, b) => a + b, 0);
+                            const percentage = (value / total * 100);
+                            if (percentage < 3) return '';
+                            return percentage.toFixed(0) + '%';
+                        },
+                        color: '#ffffff',
+                        font: { weight: 'bold', size: 14 }
+                    }
+                }
+            };
+
+            if (!statusChart) {
+                statusChart = new Chart(ctx, {
+                    type: 'doughnut', 
+                    data: chartData,
+                    options: chartOptions
+                });
+            } else {
+                statusChart.data = chartData;
+                statusChart.update();
+            }
+        }
+
+        /**
+         * Renderiza el ranking de items vendidos.
+         */
+        function renderItemRanking(rankedItems) {
+            itemRankingList.innerHTML = ''; 
+
+            if (rankedItems.length === 0) {
+                itemRankingList.innerHTML = '<p class="text-gray-500 italic text-center pt-8">No hay items vendidos para el rango seleccionado.</p>';
+                return;
+            }
+
+            rankedItems.forEach((item, index) => {
+                const [name, quantity] = item;
+                
+                const itemEl = document.createElement('div');
+                itemEl.className = 'flex justify-between items-center p-2 rounded-md hover:bg-gray-50';
+                
+                const displayName = name.charAt(0).toUpperCase() + name.slice(1);
+                
+                itemEl.innerHTML = `
+                    <div class="flex items-center">
+                        <span class="text-sm font-bold text-gray-500 w-6">${index + 1}.</span>
+                        <span class="text-base font-medium text-gray-800">${displayName}</span>
+                    </div>
+                    <span class="text-lg font-bold text-indigo-600">${quantity}</span>
+                `;
+                
+                itemRankingList.appendChild(itemEl);
+            });
+        }
+
+        /**
+         * Inicializa o actualiza el gráfico de ventas temporales.
+         */
+        function updateSalesChart(wonQuotes) {
+            const ctx = document.getElementById('salesChart').getContext('2d');
+            
+            const salesData = {}; // { 'timestamp': totalAmount }
+            
+            wonQuotes.forEach(quote => {
+                const date = quote.quoteDate.toDate();
+                let key;
+
+                if (currentSalesChartUnit === 'weekly') {
+                    key = dateFns.startOfWeek(date).getTime();
+                } else if (currentSalesChartUnit === 'monthly') {
+                    key = dateFns.startOfMonth(date).getTime();
+                } else { // annual
+                    key = dateFns.startOfYear(date).getTime();
+                }
+                
+                salesData[key] = (salesData[key] || 0) + quote.totalAmount;
+            });
+
+            const sortedData = Object.entries(salesData).sort((a, b) => a[0] - b[0]);
+            const labels = sortedData.map(entry => parseInt(entry[0]));
+            const data = sortedData.map(entry => entry[1]);
+
+            const chartData = {
+                labels: labels,
+                datasets: [{
+                    label: 'Ventas Ganadas',
+                    data: data,
+                    backgroundColor: 'rgba(79, 70, 229, 0.8)', // indigo-600
+                    borderColor: 'rgba(79, 70, 229, 1)',
+                    borderWidth: 1,
+                    borderRadius: 4,
+                    barPercentage: 0.8
+                }]
+            };
+
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        callbacks: {
+                            title: function(context) {
+                                const date = new Date(context[0].parsed.x);
+                                if (currentSalesChartUnit === 'weekly') {
+                                    return `Semana del ${date.toLocaleDateString('es-CL')}`;
+                                }
+                                if (currentSalesChartUnit === 'monthly') {
+                                    return date.toLocaleDateString('es-CL', { month: 'long', year: 'numeric' });
+                                }
+                                return date.toLocaleDateString('es-CL', { year: 'numeric' });
+                            },
+                            label: function(context) {
+                                return `Ventas: ${formatCurrency(context.parsed.y)}`;
+                            }
+                        }
+                    },
+                    datalabels: { display: false }
+                },
+                scales: {
+                    x: {
+                        type: 'time',
+                        time: {
+                            unit: currentSalesChartUnit === 'weekly' ? 'week' : (currentSalesChartUnit === 'monthly' ? 'month' : 'year'),
+                            tooltipFormat: 'dd/MM/yyyy',
+                            displayFormats: {
+                                'week': 'dd MMM',
+                                'month': 'MMM yyyy',
+                                'year': 'yyyy'
+                            },
+                            parser: 'time'
+                        },
+                        grid: { display: false }
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return formatCurrency(value);
+                            }
+                        }
+                    }
+                }
+            };
+
+            if (!salesChart) {
+                salesChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: chartData,
+                    options: chartOptions
+                });
+            } else {
+                salesChart.data = chartData;
+                salesChart.options.scales.x.time.unit = currentSalesChartUnit === 'weekly' ? 'week' : (currentSalesChartUnit === 'monthly' ? 'month' : 'year');
+                salesChart.update();
+            }
+        }
+
+        /**
+         * Inicializa o actualiza el gráfico de Top 5 Clientes.
+         */
+        function updateTopClientsChart(rankedClients) {
+            const ctx = document.getElementById('topClientsChart').getContext('2d');
+
+            // Formatear los datos para el gráfico
+            // Capitalizar nombres para mostrarlos
+            const labels = rankedClients.map(c => c[0].charAt(0).toUpperCase() + c[0].slice(1)).reverse(); // Invertir para H-bar
+            const data = rankedClients.map(c => c[1]).reverse(); // Invertir para H-bar
+
+            const chartData = {
+                labels: labels,
+                datasets: [{
+                    label: 'Monto Ganado',
+                    data: data,
+                    backgroundColor: 'rgba(234, 179, 8, 0.8)', // amber-500
+                    borderColor: 'rgba(234, 179, 8, 1)',
+                    borderWidth: 1,
+                    borderRadius: 4
+                }]
+            };
+
+            const chartOptions = {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: 'y', // <-- Esto lo hace un gráfico de barras horizontal
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        callbacks: {
+                            label: function(context) {
+                                return `Monto: ${formatCurrency(context.parsed.x)}`;
+                            }
+                        }
+                    },
+                    datalabels: {
+                        display: false // Ocultar %
+                    }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: function(value) {
+                                return formatCurrency(value);
+                            }
+                        }
+                    },
+                    y: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            };
+
+            if (!topClientsChart) {
+                topClientsChart = new Chart(ctx, {
+                    type: 'bar',
+                    data: chartData,
+                    options: chartOptions
+                });
+            } else {
+                topClientsChart.data = chartData;
+                topClientsChart.update();
+            }
+        }
+
+
+        // --- FUNCIONES PARA MODAL DE CLIENTES ---
+
+        /**
+         * Abre el modal de administración de clientes.
+         */
+        function openClientModal() {
+            clientManagementModal.classList.remove('hidden');
+        }
+
+        /**
+         * Cierra el modal de administración de clientes y resetea el formulario.
+         */
+        function closeClientModal() {
+            clientManagementModal.classList.add('hidden');
+            clientForm.reset();
+            currentClientEditId = null;
+            clientModalTitle.textContent = "Administrar Clientes";
+            saveClientBtn.textContent = "Guardar Cliente";
+            saveClientBtn.classList.remove('bg-yellow-500', 'hover:bg-yellow-600');
+            saveClientBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+        }
+
+        /**
+         * Renderiza la lista de clientes en el modal.
+         */
+        function renderClientList() {
+            clientListContainer.innerHTML = ''; // Limpiar
+            if (allClients.length === 0) {
+                clientListContainer.innerHTML = '<p class="text-gray-500 italic text-center pt-4">No hay clientes guardados.</p>';
+                return;
+            }
+
+            allClients.forEach(client => {
+                const clientEl = document.createElement('div');
+                clientEl.className = 'flex justify-between items-center bg-white p-3 border rounded-md';
+                clientEl.innerHTML = `
+                    <div>
+                        <p class="font-medium text-gray-900">${client.name}</p>
+                        <!-- CAMBIO: Mostrar email en lugar de contacto -->
+                        <p class="text-sm text-gray-500">${client.email || 'Sin email'}</p>
+                    </div>
+                    <div class="space-x-2">
+                        <button data-id="${client.id}" class="edit-client-btn text-gray-400 hover:text-blue-500">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-pencil"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                        </button>
+                        <button data-id="${client.id}" class="delete-client-btn text-gray-400 hover:text-red-500">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-trash-2"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
+                        </button>
+                    </div>
+                `;
+
+                // Add listeners
+                clientEl.querySelector('.edit-client-btn').addEventListener('click', () => handleEditClientClick(client));
+                clientEl.querySelector('.delete-client-btn').addEventListener('click', () => handleDeleteClient(client.id, client.name));
+                
+                clientListContainer.appendChild(clientEl);
+            });
+        }
+
+        /**
+         * Puebla el <datalist> del formulario de cotización.
+         */
+        function populateClientDatalist() {
+            clientDatalist.innerHTML = '';
+            allClients.forEach(client => {
+                clientDatalist.innerHTML += `<option value="${client.name}"></option>`;
+            });
+        }
+
+        /**
+         * Maneja el guardado (crear o actualizar) de un cliente desde el modal.
+         */
+        async function handleClientFormSubmit(e) {
+            e.preventDefault();
+            const clientName = clientNameInput.value.trim();
+            // CAMBIO: De Contacto a Email
+            const clientEmail = clientEmailInput.value.trim();
+
+            if (!clientName) {
+                showToast("El nombre del cliente es obligatorio.", "error");
+                return;
+            }
+
+            const clientData = {
+                name: clientName,
+                email: clientEmail // CAMBIO
+            };
+
+            try {
+                if (currentClientEditId) {
+                    // Actualizar
+                    const clientDocRef = doc(db, `/artifacts/${appId}/users/${userId}/clients`, currentClientEditId);
+                    await updateDoc(clientDocRef, clientData);
+                    showToast("Cliente actualizado.", "success");
+                } else {
+                    // Crear
+                    await addDoc(clientsCollectionRef, clientData);
+                    showToast("Cliente guardado.", "success");
+                }
+                // Resetear formulario del modal
+                clientForm.reset();
+                currentClientEditId = null;
+                clientModalTitle.textContent = "Administrar Clientes";
+                saveClientBtn.textContent = "Guardar Cliente";
+                saveClientBtn.classList.remove('bg-yellow-500', 'hover:bg-yellow-600');
+                saveClientBtn.classList.add('bg-indigo-600', 'hover:bg-indigo-700');
+
+            } catch (error) {
+                console.error("Error al guardar cliente:", error);
+                showToast("Error al guardar cliente.", "error");
+            }
+        }
+
+        /**
+         * Carga los datos de un cliente en el formulario del modal para editar.
+         */
+        function handleEditClientClick(client) {
+            currentClientEditId = client.id;
+            clientNameInput.value = client.name;
+            // CAMBIO: De Contacto a Email
+            clientEmailInput.value = client.email || '';
+            
+            clientModalTitle.textContent = "Editar Cliente";
+            saveClientBtn.textContent = "Actualizar Cliente";
+            saveClientBtn.classList.remove('bg-indigo-600', 'hover:bg-indigo-700');
+            saveClientBtn.classList.add('bg-yellow-500', 'hover:bg-yellow-600');
+            
+            clientNameInput.focus();
+        }
+
+        /**
+         * Elimina un cliente de Firestore.
+         */
+        async function handleDeleteClient(clientId, clientName) {
+            // Reemplazamos window.confirm por una lógica simple, ya que no funciona en el iframe
+            // Para una app real, usaríamos un segundo modal de confirmación.
+            // Por ahora, eliminamos directamente para mantener la simplicidad.
+
+            try {
+                const clientDocRef = doc(db, `/artifacts/${appId}/users/${userId}/clients`, clientId);
+                await deleteDoc(clientDocRef);
+                showToast("Cliente eliminado.", "success");
+            } catch (error) {
+                console.error("Error al eliminar cliente:", error);
+                showToast("Error al eliminar cliente.", "error");
+            }
+        }
+
+        // --- FUNCIONES DE NAVEGACIÓN DE PÁGINA ---
+
+        /**
+         * Muestra la página seleccionada y oculta la otra.
+         * @param {string} pageName - 'dashboard' o 'management'
+         */
+        function showPage(pageName) {
+            if (pageName === 'dashboard') {
+                pageDashboard.classList.remove('hidden');
+                pageManagement.classList.add('hidden');
+
+                // Actualizar estilos de pestaña
+                navDashboardBtn.classList.add('border-indigo-500', 'text-indigo-600');
+                navDashboardBtn.classList.remove('border-transparent', 'text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+                
+                navManagementBtn.classList.add('border-transparent', 'text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+                navManagementBtn.classList.remove('border-indigo-500', 'text-indigo-600');
+                
+            } else { // 'management'
+                pageDashboard.classList.add('hidden');
+                pageManagement.classList.remove('hidden');
+
+                // Actualizar estilos de pestaña
+                navManagementBtn.classList.add('border-indigo-500', 'text-indigo-600');
+                navManagementBtn.classList.remove('border-transparent', 'text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+
+                navDashboardBtn.classList.add('border-transparent', 'text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+                navDashboardBtn.classList.remove('border-indigo-500', 'text-indigo-600');
+            }
+        }
+
+        // --- NUEVO: FUNCIONES PARA IMPORTACIÓN DE EXCEL ---
+
+        /**
+         * Abre el modal de importación.
+         */
+        function openImportModal() {
+            importModal.classList.remove('hidden');
+        }
+
+        /**
+         * Cierra el modal de importación y resetea su estado.
+         */
+        function closeImportModal() {
+            importModal.classList.add('hidden');
+            fileToImport = null;
+            fileNameDisplay.textContent = '';
+            importFeedback.textContent = '';
+            processFileBtn.disabled = true;
+            fileUpload.value = ''; // Resetear el input
+        }
+
+        /**
+         * Maneja la selección del archivo (input o drag & drop).
+         */
+        function handleFileSelect(e) {
+            e.preventDefault();
+            e.stopPropagation();
+
+            const files = e.dataTransfer ? e.dataTransfer.files : e.target.files;
+            if (files && files.length > 0) {
+                fileToImport = files[0];
+                fileNameDisplay.textContent = `Archivo seleccionado: ${fileToImport.name}`;
+                processFileBtn.disabled = false;
+                importFeedback.textContent = '';
+            }
+        }
+
+        /**
+         * Procesa el archivo subido.
+         */
+        async function processFile() {
+            if (!fileToImport) return;
+
+            processFileBtn.disabled = true;
+            importFeedback.textContent = 'Procesando, por favor espera...';
+
+            const reader = new FileReader();
+            const fileName = fileToImport.name.toLowerCase(); // <-- OBTENER NOMBRE
+
+            reader.onload = async (e) => {
+                try {
+                    // Simplificado: Leer SIEMPRE como ArrayBuffer y dejar que SheetJS decida.
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true }); // AÑADIDO: cellDates: true para que SheetJS maneje fechas
+                    
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    
+                    // CORREGIDO: Usar cellDates: true también en la conversión a JSON
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { cellDates: true });
+
+                    const processedQuotes = processImportData(jsonData);
+                    
+                    if (processedQuotes.length === 0) {
+                        importFeedback.innerHTML = '<p class="text-red-500">No se encontraron cotizaciones válidas. Revisa el formato de las columnas y los datos.</p>';
+                        processFileBtn.disabled = false;
+                        return;
+                    }
+
+                    // Guardar en Firestore en un lote
+                    const batch = writeBatch(db);
+                    processedQuotes.forEach(quoteData => {
+                        const newQuoteRef = doc(quotesCollectionRef); // Genera ID automático
+                        batch.set(newQuoteRef, quoteData);
+                    });
+
+                    await batch.commit();
+
+                    importFeedback.innerHTML = `<p class="text-green-500">¡Éxito! Se importaron ${processedQuotes.length} cotizaciones.</p>`;
+                    showToast(`¡Éxito! Se importaron ${processedQuotes.length} cotizaciones.`, 'success');
+                    
+                    setTimeout(closeImportModal, 2000);
+
+                } catch (error) {
+                    console.error("Error al procesar el archivo:", error);
+                    importFeedback.innerHTML = `<p class="text-red-500">Error al leer el archivo. Asegúrate de que el formato sea correcto.</p>`;
+                } finally {
+                    processFileBtn.disabled = false;
+                }
+            };
+
+            reader.onerror = () => {
+                importFeedback.innerHTML = '<p class="text-red-500">Error al leer el archivo.</p>';
+                processFileBtn.disabled = false;
+            };
+
+            // Simplificado: Validar extensión y leer SIEMPRE como ArrayBuffer.
+            if (fileName.endsWith('.csv') || fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+                reader.readAsArrayBuffer(fileToImport);
+            } else {
+                importFeedback.innerHTML = '<p class="text-red-500">Tipo de archivo no soportado. Usa .csv, .xlsx o .xls.</p>';
+                processFileBtn.disabled = false;
+            }
+        }
+
+        /**
+         * Transforma las filas del Excel en objetos de cotización listos para Firestore.
+         */
+        function processImportData(rows) {
+            const quotesMap = new Map();
+
+            rows.forEach(row => {
+                // Validar columnas requeridas
+                if (!row.ID_Cotizacion || !row.Fecha || !row.Cliente || !row.Item || !row.Cantidad || !row.Precio_Unitario) {
+                    console.warn("Fila omitida por falta de datos:", row);
+                    return;
+                }
+                
+                const quoteRefId = String(row.ID_Cotizacion);
+                
+                // Parsear item
+                const quantity = parseFloat(row.Cantidad);
+                const unitPrice = parseFloat(row.Precio_Unitario);
+                if (isNaN(quantity) || isNaN(unitPrice)) {
+                    console.warn("Item omitido por datos numéricos inválidos:", row);
+                    return;
+                }
+                
+                const lineTotal = quantity * unitPrice;
+                const itemData = {
+                    name: String(row.Item),
+                    quantity: quantity,
+                    unitPrice: unitPrice,
+                    lineTotal: lineTotal
+                };
+
+                // Si la cotización no existe en el mapa, crearla
+                if (!quotesMap.has(quoteRefId)) {
+                    // La fecha viene como objeto Date de SheetJS si cellDates: true
+                    const quoteDate = row.Fecha; 
+                    
+                    if (!(quoteDate instanceof Date)) {
+                        console.warn("Fila omitida: La fecha no es un objeto Date válido. Revisa el formato de celda en Excel.", row);
+                        return;
+                    }
+                    
+                    // Buscar email del cliente
+                    const clientName = String(row.Cliente);
+                    const client = allClients.find(c => c.name.toLowerCase() === clientName.toLowerCase());
+                    const clientEmail = client ? client.email : null;
+
+                    quotesMap.set(quoteRefId, {
+                        quoteRefId: quoteRefId,
+                        clientName: clientName,
+                        clientEmail: clientEmail,
+                        quoteDate: Timestamp.fromDate(quoteDate),
+                        nextFollowUpDate: null, // NUEVO: Inicializar el campo de seguimiento como nulo en la importación
+                        items: [],
+                        totalAmount: 0,
+                        status: "Pending",
+                        createdAt: serverTimestamp(),
+                        notes: [] // Inicializar array de notas
+                    });
+                }
+
+                // Agregar item y actualizar total
+                const quote = quotesMap.get(quoteRefId);
+                quote.items.push(itemData);
+                quote.totalAmount += lineTotal;
+            });
+
+            // Convertir el mapa a un array de cotizaciones
+            return Array.from(quotesMap.values());
+        }
+
+        // --- FUNCIONES PARA NOTAS ---
+
+        /**
+         * Abre el modal de notas y carga los datos de la cotización.
+         */
+        function openNotesModal(quoteId) {
+            const quote = allQuotes.find(q => q.id === quoteId);
+            if (!quote) {
+                showToast("Error: No se encontró la cotización para las notas.", "error");
+                return;
+            }
+
+            currentNotesQuoteId = quoteId;
+            notesClientName.textContent = quote.clientName;
+            notesModal.classList.remove('hidden');
+            noteContentInput.value = ''; // Limpiar input
+
+            renderNotesList(quote.notes || []);
+        }
+
+        /**
+         * Cierra el modal de notas.
+         */
+        function closeNotesModal() {
+            notesModal.classList.add('hidden');
+            currentNotesQuoteId = null;
+        }
+
+        /**
+         * Renderiza la lista de notas.
+         */
+        function renderNotesList(notes) {
+            notesHistoryContainer.innerHTML = '';
+            
+            if (!notes || notes.length === 0) {
+                notesHistoryContainer.innerHTML = '<p class="text-gray-500 italic text-center pt-8">No hay notas registradas para esta cotización.</p>';
+                return;
+            }
+
+            // Ordenar notas por fecha (más nueva primero)
+            const sortedNotes = [...notes].sort((a, b) => {
+                const timeA = a.timestamp && a.timestamp.toMillis ? a.timestamp.toMillis() : (a.timestamp ? new Date(a.timestamp).getTime() : 0);
+                const timeB = b.timestamp && b.timestamp.toMillis ? b.timestamp.toMillis() : (b.timestamp ? new Date(b.timestamp).getTime() : 0);
+                return timeB - timeA;
+            });
+
+            sortedNotes.forEach(note => {
+                // Determinar la fecha correcta para mostrar
+                let dateToDisplay;
+                if (note.timestamp && note.timestamp.toDate) {
+                     dateToDisplay = note.timestamp.toDate(); // Desde Firestore Timestamp
+                } else if (note.timestamp) {
+                     dateToDisplay = new Date(note.timestamp); // Si se guardó como Date o string (en el caso de la corrección)
+                } else {
+                     dateToDisplay = new Date(); // Fallback
+                }
+
+
+                const date = dateToDisplay.toLocaleDateString('es-CL', { 
+                    day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' 
+                });
+
+                const noteEl = document.createElement('div');
+                noteEl.className = 'bg-white p-3 rounded-lg shadow-sm border border-gray-100 break-words';
+                noteEl.innerHTML = `
+                    <p class="text-xs text-gray-500 font-semibold mb-1">${date}</p>
+                    <p class="text-sm text-gray-800">${note.content}</p>
+                `;
+                notesHistoryContainer.appendChild(noteEl);
+            });
+        }
+
+        /**
+         * Guarda una nueva nota en Firestore.
+         */
+        async function handleAddNote() {
+            const content = noteContentInput.value.trim();
+            if (!currentNotesQuoteId || !content) {
+                showToast("La nota no puede estar vacía.", "error");
+                return;
+            }
+
+            // CORRECCIÓN: Usar new Date() y Timestamp.fromDate() en lugar de serverTimestamp()
+            // para evitar el error de arrayUnion.
+            const newNote = {
+                content: content,
+                timestamp: Timestamp.fromDate(new Date()) // Usar fecha del cliente/navegador
+            };
+
+            try {
+                const quoteDocRef = doc(db, `/artifacts/${appId}/users/${userId}/quotes`, currentNotesQuoteId);
+                
+                // Usar arrayUnion para añadir la nota sin sobrescribir el array
+                await updateDoc(quoteDocRef, {
+                    notes: arrayUnion(newNote)
+                });
+
+                noteContentInput.value = ''; // Limpiar input
+                showToast("Nota guardada exitosamente.", "success");
+                // La función setupQuoteListener se encargará de refrescar la lista de notas en el modal abierto
+            } catch (error) {
+                console.error("Error al guardar nota:", error);
+                showToast("Error al guardar nota.", "error");
+            }
+        }
+
+
+        // --- Inicialización y Event Listeners ---
+
+        // Asignar listeners a los botones del modal de eliminación
+        confirmDeleteBtn.addEventListener('click', confirmDelete);
+        cancelDeleteBtn.addEventListener('click', closeDeleteModal);
+
+        // Asignar listener al formulario de cotización
+        quoteForm.addEventListener('submit', handleFormSubmit);
+
+        // listeners para el formulario de items
+        addItemBtn.addEventListener('click', handleAddItem);
+        itemListContainer.addEventListener('click', handleRemoveItem);
+
+        // Listeners para filtros de fecha
+        filterBtn.addEventListener('click', applyFiltersAndRender);
+        clearFilterBtn.addEventListener('click', () => {
+            filterStartDate.value = '';
+            filterEndDate.value = '';
+            applyFiltersAndRender();
+        });
+
+        // Listeners para botones de unidad de tiempo del gráfico de ventas
+        salesChartTimeUnitBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                // Actualizar estado visual
+                salesChartTimeUnitBtns.forEach(b => {
+                    b.classList.remove('bg-indigo-600', 'text-white', 'z-10');
+                    b.classList.add('bg-white', 'text-gray-900');
+                });
+                e.currentTarget.classList.add('bg-indigo-600', 'text-white', 'z-10');
+                e.currentTarget.classList.remove('bg-white', 'text-gray-900');
+
+                // Actualizar unidad y re-renderizar
+                if(e.currentTarget.id === 'timeUnitWeekly') currentSalesChartUnit = 'weekly';
+                if(e.currentTarget.id === 'timeUnitMonthly') currentSalesChartUnit = 'monthly';
+                if(e.currentTarget.id === 'timeUnitAnnual') currentSalesChartUnit = 'year';
+                
+                applyFiltersAndRender();
+            });
+        });
+
+        // Listener para cancelar edición de cotización
+        cancelEditBtn.addEventListener('click', resetForm);
+
+        // Listeners para el modal de clientes
+        manageClientsBtn.addEventListener('click', openClientModal);
+        closeClientModalBtn.addEventListener('click', closeClientModal);
+        clientForm.addEventListener('submit', handleClientFormSubmit);
+
+        // --- Listeners para Navegación de Páginas ---
+        navDashboardBtn.addEventListener('click', () => showPage('dashboard'));
+        navManagementBtn.addEventListener('click', () => showPage('management'));
+
+        // --- Listeners para Modal de Importación ---
+        openImportModalBtn.addEventListener('click', openImportModal);
+        closeImportModalBtn.addEventListener('click', closeImportModal);
+        processFileBtn.addEventListener('click', processFile);
+
+        // Listeners para Drag & Drop de archivos
+        fileDropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            fileDropZone.classList.add('border-indigo-500', 'bg-gray-100');
+        });
+        fileDropZone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            fileDropZone.classList.remove('border-indigo-500', 'bg-gray-100');
+        });
+        fileDropZone.addEventListener('drop', handleFileSelect);
+        fileUpload.addEventListener('change', handleFileSelect);
+
+        // --- Listeners para Modal de Notas ---
+        closeNotesModalBtn.addEventListener('click', closeNotesModal);
+        saveNoteBtn.addEventListener('click', handleAddNote);
+
+
+        // Iniciar la aplicación
+        initializeFirebase();
+
+    </script>
+</body>
+</html>
