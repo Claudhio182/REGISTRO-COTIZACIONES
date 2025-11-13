@@ -524,52 +524,61 @@
         import { 
             getAuth, 
             signInAnonymously, 
-            signInWithCustomToken, 
             onAuthStateChanged 
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { 
             getFirestore, 
             doc, 
             addDoc, 
-            setDoc, 
             updateDoc, 
             deleteDoc, 
             onSnapshot, 
             collection, 
             query, 
             serverTimestamp,
-            Timestamp, // Importar Timestamp
+            Timestamp, 
             setLogLevel,
-            writeBatch, // Para importación masiva
-            arrayUnion // Para guardar notas
+            writeBatch,
+            arrayUnion
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         // --- Configuración de Firebase ---
+        
+        // ** CONFIGURACIÓN DE TU PROYECTO REAL **
+        // Reemplaza TODO este objeto con las credenciales de tu proyecto 'registro-coti'.
+        const firebaseConfig = {
+            apiKey: "AIzaSyCBgrnD8NzOs4QQv4XOm61MKeVBBqAk6lg",
+            authDomain: "registro-coti.firebaseapp.com",
+            projectId: "registro-coti",
+            storageBucket: "registro-coti.firebasestorage.app",
+            messagingSenderId: "595238307819",
+            appId: "1:595238307819:web:43395f76896d4ca223bbae", // Usé el valor que proporcionaste
+            measurementId: "G-F3NBPEZGH2"
+        };
         
         // Variables globales de la app
         let app, db, auth, userId, appId;
         let quotesCollectionRef;
         let clientsCollectionRef; 
         let quoteToDeleteId = null;
-        let currentItems = []; // Array para guardar items temporalmente
-        let currentEditId = null; // ID de la cotización que se está editando
+        let currentItems = []; 
+        let currentEditId = null; 
         let currentClientEditId = null; 
-        let statusChart = null; // Variable para el gráfico de dona
-        let salesChart = null; // Variable para el gráfico de ventas
+        let statusChart = null; 
+        let salesChart = null; 
         let topClientsChart = null; 
-        let allQuotes = []; // Array para guardar todas las cotizaciones
+        let allQuotes = []; 
         let allClients = []; 
-        let currentSalesChartUnit = 'weekly'; // Unidad de tiempo para el gráfico de ventas
-        let fileToImport = null; // NUEVO: Para guardar el archivo a importar
-        let currentNotesQuoteId = null; // ID de la cotización que tiene el modal de notas abierto
+        let currentSalesChartUnit = 'weekly'; 
+        let fileToImport = null; 
+        let currentNotesQuoteId = null; 
 
-        // --- NUEVOS Elementos del DOM para Navegación ---
+        // --- Elementos del DOM ---
         const navDashboardBtn = document.getElementById('navDashboardBtn');
         const navManagementBtn = document.getElementById('navManagementBtn');
         const pageDashboard = document.getElementById('pageDashboard');
         const pageManagement = document.getElementById('pageManagement');
 
-        // Elementos del DOM
         const quoteForm = document.getElementById('quoteForm');
         const authStatus = document.getElementById('authStatus');
         const pendingQuotesContainer = document.getElementById('pendingQuotes');
@@ -577,7 +586,6 @@
         const lostQuotesContainer = document.getElementById('lostQuotes');
         const voidQuotesContainer = document.getElementById('voidQuotes');
 
-        // Nuevos Elementos del DOM para Items
         const itemNameInput = document.getElementById('itemName');
         const itemQuantityInput = document.getElementById('itemQuantity');
         const itemUnitPriceInput = document.getElementById('itemUnitPrice');
@@ -585,9 +593,8 @@
         const itemListContainer = document.getElementById('itemListContainer');
         const quoteTotalDisplay = document.getElementById('quoteTotalDisplay');
         const clientDatalist = document.getElementById('clientDatalist'); 
-        const nextFollowUpDateInput = document.getElementById('nextFollowUpDate'); // NUEVO Input Seguimiento
+        const nextFollowUpDateInput = document.getElementById('nextFollowUpDate'); 
 
-        // Dashboard Elements
         const statTotalAmount = document.getElementById('stat-total-amount');
         const statTotalCount = document.getElementById('stat-total-count');
         const statPendingAmount = document.getElementById('stat-pending-amount');
@@ -598,44 +605,36 @@
         const statLostCount = document.getElementById('stat-lost-count');
         const statVoidAmount = document.getElementById('stat-void-amount');
         const statVoidCount = document.getElementById('stat-void-count');
-        const statOverdueCount = document.getElementById('stat-overdue-count'); // NUEVA Stat Seguimiento
+        const statOverdueCount = document.getElementById('stat-overdue-count'); 
         
-        // Elementos Dashboard (Tasa de Cierre)
         const statWinRate = document.getElementById('stat-win-rate');
         const statWinRateDetail = document.getElementById('stat-win-rate-detail');
         const itemRankingList = document.getElementById('itemRankingList');
 
-        // Elementos del Formulario para Edición
         const submitQuoteBtn = document.getElementById('submitQuoteBtn');
         const cancelEditBtn = document.getElementById('cancelEditBtn');
 
-        // Elementos Filtro Dashboard
         const filterStartDate = document.getElementById('filterStartDate');
         const filterEndDate = document.getElementById('filterEndDate');
         const filterBtn = document.getElementById('filterBtn');
         const clearFilterBtn = document.getElementById('clearFilterBtn');
 
-        // Elementos Gráfico de Ventas
         const salesChartTimeUnitBtns = document.querySelectorAll('.sales-chart-unit-btn');
 
-        // Modal Elements (Delete)
         const deleteModal = document.getElementById('deleteModal');
         const confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
         const cancelDeleteBtn = document.getElementById('cancelDeleteBtn');
 
-        // Modal Elements (Client Management)
         const clientManagementModal = document.getElementById('clientManagementModal');
         const clientForm = document.getElementById('clientForm');
         const clientListContainer = document.getElementById('clientListContainer');
         const clientNameInput = document.getElementById('clientNameInput');
-        // CAMBIO: De Contacto a Email
         const clientEmailInput = document.getElementById('clientEmailInput');
         const clientModalTitle = document.getElementById('clientModalTitle');
         const saveClientBtn = document.getElementById('saveClientBtn');
         const closeClientModalBtn = document.getElementById('closeClientModalBtn');
         const manageClientsBtn = document.getElementById('manageClientsBtn');
 
-        // NUEVO: Modal Elements (Import)
         const importModal = document.getElementById('importModal');
         const openImportModalBtn = document.getElementById('openImportModalBtn');
         const closeImportModalBtn = document.getElementById('closeImportModalBtn');
@@ -645,7 +644,6 @@
         const processFileBtn = document.getElementById('processFileBtn');
         const importFeedback = document.getElementById('importFeedback');
 
-        // Modal Elements (Notes)
         const notesModal = document.getElementById('notesModal');
         const closeNotesModalBtn = document.getElementById('closeNotesModalBtn');
         const notesClientName = document.getElementById('notesClientName');
@@ -654,7 +652,6 @@
         const notesHistoryContainer = document.getElementById('notesHistoryContainer');
 
 
-        // Toast Elements
         const toast = document.getElementById('toast');
         const toastMessage = document.getElementById('toast-message');
 
@@ -665,13 +662,10 @@
          */
         async function initializeFirebase() {
             try {
-                // Obtener configuración de Firebase y App ID del entorno
-                // *** CORRECCIÓN CLAVE PARA VS CODE: Proporcionar configuración de respaldo ***
-                const firebaseConfigStr = typeof __firebase_config !== 'undefined' ? __firebase_config : 
-                    JSON.stringify({ apiKey: "DUMMY_API_KEY", projectId: "DUMMY_PROJECT_ID" });
-                const firebaseConfig = JSON.parse(firebaseConfigStr);
                 
-                appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                // Usamos la configuración de tu proyecto, eliminando dependencias de Canvas.
+                
+                appId = firebaseConfig.projectId; // Usar Project ID como App ID local
 
                 // Inicializar Firebase
                 app = initializeApp(firebaseConfig);
@@ -703,27 +697,24 @@
 
             } catch (error) {
                 console.error("Error al inicializar Firebase:", error);
-                authStatus.innerHTML = `<p class="text-red-500">Error de conexión</p>`;
+                authStatus.innerHTML = `<p class="text-red-500">Error de conexión: Verifica tu firebaseConfig.</p>`;
             }
         }
 
         /**
-         * Autentica al usuario (con token si está disponible, o anónimamente)
+         * Autentica al usuario anónimamente (para que la app funcione sin login).
          */
         async function authenticateUser() {
             try {
-                // *** CORRECCIÓN CLAVE PARA VS CODE: Autenticación de respaldo ***
-                const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
-
-                if (initialAuthToken) {
-                    await signInWithCustomToken(auth, initialAuthToken);
-                } else {
-                    // Si no hay token real, usar anónimo (es el comportamiento seguro localmente)
-                    await signInAnonymously(auth);
-                }
+                // Usar signInAnonymously ya que no tenemos un token de autenticación de Canvas
+                // Es la forma más simple de asegurar que el usuario tenga un UID para Firestore.
+                await signInAnonymously(auth);
             } catch (error) {
-                console.error("Error de autenticación:", error);
-                authStatus.innerHTML = `<p class="text-red-500">Error de autenticación</p>`;
+                console.error("Error de autenticación anónima:", error);
+                authStatus.innerHTML = `<p class="text-red-500">Error de autenticación: ${error.message}</p>`; // Mostrar mensaje de error
+
+                // El error auth/configuration-not-found ocurre si la API de Auth no está habilitada.
+                // Reintentar es inútil si la configuración de Firebase es correcta.
             }
         }
 
@@ -733,6 +724,7 @@
         function setupQuoteListener() {
             if (!db || !userId || !appId) return;
 
+            // La ruta usa el Project ID como App ID
             const collectionPath = `/artifacts/${appId}/users/${userId}/quotes`;
             quotesCollectionRef = collection(db, collectionPath);
             
@@ -2142,7 +2134,7 @@ Saludos,`
                 return;
             }
 
-            // CORRECCIÓN: Usar new Date() y Timestamp.fromDate() en lugar de serverTimestamp()
+            // Usar new Date() y Timestamp.fromDate() en lugar de serverTimestamp()
             // para evitar el error de arrayUnion.
             const newNote = {
                 content: content,
